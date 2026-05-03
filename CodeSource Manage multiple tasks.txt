@@ -1,0 +1,233 @@
+#include <iostream>
+ #include <queue>
+ #include <vector>
+ #include <map>
+ #include <limits>
+ 
+
+ // Structure to represent a task
+ struct Task {
+  int id;
+  std::string description;
+  int priority; // Higher value indicates higher priority
+  int deadline; // Represented as days from today
+  std::vector<int> dependencies; // List of task IDs that must be completed before this task
+ 
+
+  // Custom comparison function for the priority queue
+  // Tasks are prioritized based on priority and deadline
+  bool operator<(const Task& other) const {
+  if (priority != other.priority) {
+  return priority < other.priority; // Higher priority comes first
+  } else {
+  return deadline > other.deadline; // Earlier deadline comes first
+  }
+  }
+ };
+ 
+
+ // Function to print a task
+ void printTask(const Task& task) {
+  std::cout << "ID: " << task.id << "\n";
+  std::cout << "Description: " << task.description << "\n";
+  std::cout << "Priority: " << task.priority << "\n";
+  std::cout << "Deadline: " << task.deadline << " days\n";
+  std::cout << "Dependencies: ";
+  for (int dep : task.dependencies) {
+  std::cout << dep << " ";
+  }
+  std::cout << "\n\n";
+ }
+ 
+
+ class SmartTaskManager {
+ public:
+  // Add a new task to the task manager
+  void addTask(const Task& task) {
+  tasks[task.id] = task;
+  taskQueue.push(task);
+  std::cout << "Task added successfully!\n";
+  }
+ 
+
+  // Remove a task from the task manager
+  void removeTask(int taskId) {
+  if (tasks.find(taskId) == tasks.end()) {
+  std::cout << "Task with ID " << taskId << " not found.\n";
+  return;
+  }
+ 
+
+  tasks.erase(taskId);
+ 
+
+  // Rebuild the priority queue without the removed task
+  std::priority_queue<Task> tempQueue;
+  while (!taskQueue.empty()) {
+  Task task = taskQueue.top();
+  taskQueue.pop();
+  if (task.id != taskId) {
+  tempQueue.push(task);
+  }
+  }
+  taskQueue = tempQueue;
+ 
+
+  std::cout << "Task removed successfully!\n";
+  }
+ 
+
+  // Update an existing task
+  void updateTask(const Task& task) {
+  if (tasks.find(task.id) == tasks.end()) {
+  std::cout << "Task with ID " << task.id << " not found.\n";
+  return;
+  }
+ 
+
+  tasks[task.id] = task;
+ 
+
+  // Rebuild the priority queue with the updated task
+  std::priority_queue<Task> tempQueue;
+  while (!taskQueue.empty()) {
+  Task t = taskQueue.top();
+  taskQueue.pop();
+  if (t.id != task.id) {
+  tempQueue.push(t);
+  } else {
+  tempQueue.push(task);
+  }
+  }
+  taskQueue = tempQueue;
+ 
+
+  std::cout << "Task updated successfully!\n";
+  }
+ 
+
+  // Recommend the next task to work on
+  Task recommendNextTask() {
+  if (taskQueue.empty()) {
+  std::cout << "No tasks available.\n";
+  return Task{ -1, "No task", 0, std::numeric_limits<int>::max(), {} }; // Return a dummy task
+  }
+ 
+
+  Task nextTask = taskQueue.top();
+ 
+
+  // Check if dependencies are met
+  for (int depId : nextTask.dependencies) {
+  if (tasks.find(depId) != tasks.end()) {
+  std::cout << "Task " << nextTask.id << " depends on task " << depId << " which is not yet completed.\n";
+  
+  // Find an alternative task
+  std::priority_queue<Task> tempQueue = taskQueue;
+  tempQueue.pop(); // Remove the current top task
+  
+  while (!tempQueue.empty()) {
+  Task alternativeTask = tempQueue.top();
+  tempQueue.pop();
+  
+  bool dependenciesMet = true;
+  for (int depIdAlt : alternativeTask.dependencies) {
+  if (tasks.find(depIdAlt) != tasks.end()) {
+  dependenciesMet = false;
+  break;
+  }
+  }
+  
+  if (dependenciesMet) {
+  return alternativeTask;
+  }
+  }
+  
+  std::cout << "No suitable task found with satisfied dependencies.\n";
+  return Task{ -1, "No suitable task", 0, std::numeric_limits<int>::max(), {} };
+  }
+  }
+ 
+
+  return nextTask;
+  }
+ 
+
+  // Display all tasks
+  void displayAllTasks() {
+  if (tasks.empty()) {
+  std::cout << "No tasks available.\n";
+  return;
+  }
+ 
+
+  std::cout << "All Tasks:\n";
+  std::priority_queue<Task> tempQueue = taskQueue;
+  while (!tempQueue.empty()) {
+  Task task = tempQueue.top();
+  printTask(task);
+  tempQueue.pop();
+  }
+  }
+ 
+
+ private:
+  std::priority_queue<Task> taskQueue; // Priority queue to store tasks
+  std::map<int, Task> tasks; // Map to store tasks by ID
+ };
+ 
+
+ int main() {
+  SmartTaskManager taskManager;
+ 
+
+  // Adding tasks
+  Task task1 = { 1, "Complete assignment", 2, 5, {} };
+  Task task2 = { 2, "Study for exam", 3, 7, {} };
+  Task task3 = { 3, "Work on project", 1, 10, {1, 2} }; // Depends on task1 and task2
+ 
+
+  taskManager.addTask(task1);
+  taskManager.addTask(task2);
+  taskManager.addTask(task3);
+ 
+
+  // Display all tasks
+  taskManager.displayAllTasks();
+ 
+
+  // Recommend the next task
+  Task nextTask = taskManager.recommendNextTask();
+  if (nextTask.id != -1) {
+  std::cout << "Recommended Next Task:\n";
+  printTask(nextTask);
+  }
+ 
+
+  // Removing a task
+  taskManager.removeTask(1);
+ 
+
+  // Display all tasks after removal
+  taskManager.displayAllTasks();
+ 
+
+  // Updating a task
+  Task updatedTask = { 2, "Study for exam (revised)", 4, 6, {} };
+  taskManager.updateTask(updatedTask);
+ 
+
+  // Display all tasks after update
+  taskManager.displayAllTasks();
+ 
+
+  // Recommend the next task after update
+  nextTask = taskManager.recommendNextTask();
+  if (nextTask.id != -1) {
+  std::cout << "Recommended Next Task:\n";
+  printTask(nextTask);
+  }
+ 
+
+  return 0;
+ }
